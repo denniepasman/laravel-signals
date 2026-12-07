@@ -20,7 +20,7 @@ final class LogEntryParser
     public const HEADER = '~^\[(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:?\d{2}|Z)?)\] ([^\s:]*)\.(DEBUG|INFO|NOTICE|WARNING|ERROR|CRITICAL|ALERT|EMERGENCY): ?~m';
 
     /**
-     * @return array{id: string, occurred_at: string, level: string, class: string, message: string, stack: ?string}|null
+     * @return array{id: string, occurred_at: string, level: string, class: string, message: string, stack: ?string, details: array<array-key, mixed>}|null
      */
     public static function parse(string $entry, string $timezone): ?array
     {
@@ -42,7 +42,8 @@ final class LogEntryParser
         $firstFrame = preg_match('~^#0 [^\n]*~m', $continuation, $frame) === 1 ? rtrim($frame[0], "\r") : '';
         $id = substr(hash('sha256', $timestamp."\n".$levelName."\n".$idMessage."\n".$firstFrame), 0, 40);
 
-        $parsed = self::parseException($body) ?? [
+        $exception = self::parseException($body);
+        $parsed = $exception ?? [
             'class' => 'LogMessage',
             'message' => self::stripContext($firstLine).($continuation === '' ? '' : "\n".rtrim($continuation)),
             'stack' => null,
@@ -55,7 +56,34 @@ final class LogEntryParser
             'class' => $parsed['class'],
             'message' => $parsed['message'],
             'stack' => $parsed['stack'],
+            // An exception's context is its stack; only a plain log message carries its own context.
+            'details' => $exception === null ? self::contextOf($firstLine) : [],
         ];
+    }
+
+    /**
+     * The record's context: the JSON object that follows the message on the first line, before the
+     * optional extra (`message {"a":1} {"extra":2}` or `message {"a":1} []`). Raw, not yet bounded
+     * or scrubbed (that is Details::from). Anything that is not a JSON object gives no context.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function contextOf(string $firstLine): array
+    {
+        $start = strpos($firstLine, ' {"');
+        if ($start === false) {
+            return [];
+        }
+        $rest = trim((string) preg_replace('~( \[\])+\s*$~', '', substr($firstLine, $start + 1)));
+        $decoded = json_decode($rest, true);
+        // With a non-empty extra the line ends in a second object: cut at each `} {` in turn.
+        $offset = 0;
+        while (! is_array($decoded) && ($cut = strpos($rest, '} {', $offset)) !== false) {
+            $decoded = json_decode(substr($rest, 0, $cut + 1), true);
+            $offset = $cut + 1;
+        }
+
+        return is_array($decoded) && ! array_is_list($decoded) ? $decoded : [];
     }
 
     /** @return array{class: string, message: string, stack: ?string}|null */

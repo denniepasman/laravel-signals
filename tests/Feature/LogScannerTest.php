@@ -229,3 +229,22 @@ it('gives the same stable id to entries that differ only in channel name or an e
 
     expect($a['id'])->toBe($b['id'])->and($a['id'])->not->toBe($c['id'])->and(strlen($a['id']))->toBeLessThanOrEqual(64);
 });
+
+it('stores a warning\'s own context as details next to the log file', function (): void {
+    writeLog($this->dir, 'laravel.log', '[2026-10-23 08:14:03] production.WARNING: AFAS-aanroep mislukt {"location_id":12,"connector":"HvH_Locaties","status":500,"email":"marieke@voorbeeld.nl","nested":{"a":1}}'."\n");
+
+    scanLogs();
+    $row = Database::table('dennieos_error_events')->first();
+    $context = json_decode($row->context, true);
+
+    expect($row->message)->toBe('AFAS-aanroep mislukt')
+        ->and($context['log_file'])->toBe('laravel.log')
+        // status stays in the details: it is the status of the AFAS call, not of a request served.
+        ->and($context['status'])->toBeNull()
+        ->and($context['details'])->toBe([
+            'location_id' => 12,
+            'connector' => 'HvH_Locaties',
+            'status' => 500,
+            'email' => '[personal]',
+        ]);
+});

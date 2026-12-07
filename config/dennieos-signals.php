@@ -13,7 +13,11 @@ return [
     /* Salt for the user hash (HMAC-SHA256 of the user id). Without it no user is recorded at all. */
     'user_hash_salt' => env('DENNIEOS_USER_HASH_SALT'),
 
-    /* The deployed release or commit, sent as context.release. */
+    /*
+     | The deployed release or commit, sent as context.release. An app that runs from a release
+     | directory (`.../releases/<name>/`, Deployer and similar) sends <name> instead: that name
+     | cannot go stale, this variable can. Set it only where the app does not deploy that way.
+     */
     'release' => env('DENNIEOS_RELEASE'),
 
     /* Database connection for the package tables; null = the default connection. */
