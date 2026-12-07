@@ -35,6 +35,7 @@ final class EventBuilder
      *     fingerprint_hint?: ?string,
      *     context?: array<string, mixed>,
      *     user_id?: string|int|null,
+     *     details?: array<array-key, mixed>,
      * }  $raw
      */
     public function build(array $raw): Event
@@ -46,6 +47,13 @@ final class EventBuilder
         $class = $class === '' ? 'Error' : $class;
 
         $context = $this->buildContext($raw['context'] ?? [], $raw['user_id'] ?? null);
+        $details = Details::from(array_map(
+            fn (mixed $value): mixed => is_string($value) ? $this->relativise($value) : $value,
+            $raw['details'] ?? [],
+        ));
+        if ($details !== []) {
+            $context['details'] = $details;
+        }
 
         $hint = $raw['fingerprint_hint'] ?? null;
         $hint = is_string($hint) && $hint !== '' ? substr($hint, 0, 128) : $this->fingerprintHint($class, $message, $stack);

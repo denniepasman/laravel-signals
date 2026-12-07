@@ -20,6 +20,7 @@ use Dennieos\LaravelSignals\Providers\ProviderSync;
 use Dennieos\LaravelSignals\Storage\EventStore;
 use Dennieos\LaravelSignals\Support\EventBuilder;
 use Dennieos\LaravelSignals\Support\LogFiles;
+use Dennieos\LaravelSignals\Support\Release;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -37,7 +38,8 @@ final class SignalsServiceProvider extends ServiceProvider
         $this->app->singleton(EventBuilder::class, fn (): EventBuilder => new EventBuilder(
             basePath: base_path(),
             userHashSalt: (string) config('dennieos-signals.user_hash_salt', ''),
-            release: ($release = config('dennieos-signals.release')) === null ? null : (string) $release,
+            // The running release directory wins over DENNIEOS_RELEASE (Support\Release).
+            release: Release::resolve(base_path(), ($release = config('dennieos-signals.release')) === null ? null : (string) $release),
         ));
         $this->app->singleton(LogFiles::class, function (): LogFiles {
             $path = config('dennieos-signals.logs.path');

@@ -107,6 +107,13 @@ it('does not record a user without a salt, and never accepts a ready-made user_h
     expect($event->context['user_hash'])->toBeNull();
 });
 
+it('stores the context of an error logged without an exception as details', function (): void {
+    Log::error('AFAS-aanroep mislukt', ['connector' => 'HvH_Locaties', 'status' => 502, 'api_key' => 'abc']);
+
+    expect(json_decode(firstEvent()->context, true)['details'])
+        ->toBe(['connector' => 'HvH_Locaties', 'status' => 502, 'api_key' => '[redacted]']);
+});
+
 it('never throws while the app is failing, even when the table is gone', function (): void {
     \Illuminate\Support\Facades\Schema::drop('dennieos_error_events');
 
